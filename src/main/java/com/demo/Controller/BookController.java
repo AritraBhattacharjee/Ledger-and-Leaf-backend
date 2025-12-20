@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -32,5 +33,11 @@ public class BookController {
 	public ResponseEntity<List<Book>> ListAllBooks()
 	{
 		return ResponseEntity.ok().body(bookservice.getAllBooks());
+	}
+	
+	@GetMapping("/getbookbyname")
+	public ResponseEntity<?> getBookByName(@RequestParam String name){
+		
+		return bookservice.findBookByName(name);
 	}
 }

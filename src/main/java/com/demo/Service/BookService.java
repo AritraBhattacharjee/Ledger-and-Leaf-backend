@@ -2,6 +2,7 @@ package com.demo.Service;
 
 import java.util.*;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -70,5 +71,19 @@ public class BookService {
 		
 		return new ArrayList<>(bookStore.values());
 		
+	}
+	public ResponseEntity<Book> findBookByName(String name) {
+		
+		for (Map.Entry<Integer, Book> entry : bookStore.entrySet()) {
+			Book b = entry.getValue();
+			if(b.getName().compareTo(name) == 0) {
+				
+				return ResponseEntity.status(HttpStatus.OK).body(b);
+			}
+		}
+		
+		return ResponseEntity.ok()
+	                .header("X-Message", "No books available")
+	                .body(new Book());
 	}
 }
