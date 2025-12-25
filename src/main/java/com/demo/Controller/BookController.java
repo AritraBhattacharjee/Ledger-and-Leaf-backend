@@ -24,10 +24,14 @@ public class BookController {
 	}
 	
 	@PostMapping("/addbooks")
-	public void addBooks(@RequestBody List<Book> books)
+	public ResponseEntity<?> addBooks(@RequestBody List<Book> books)
 	{
+		for(Book book : books) {
+			System.out.println(book.getBOOK_NAME());
+			
+		}
+		return bookservice.createBook(books);
 		
-		bookservice.createBook(books);
 	}
 	@GetMapping("/listbooks")
 	public ResponseEntity<List<Book>> ListAllBooks()

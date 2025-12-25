@@ -2,18 +2,27 @@ package com.demo.Service;
 
 import java.util.*;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.demo.ExceptionHandler.BusinessException;
+import com.demo.Messages.GlobalMessages;
 import com.demo.Model.Book;
+import com.demo.Repository.BookRepository;
+
+import jakarta.transaction.Transactional;
 
 
 @Service
+@Transactional
 public class BookService {
 	
+	@Autowired
+	private  BookRepository bookRepository;
 	private Map<Integer,Book> bookStore = new HashMap<>();
-	private int id;
+//	private int id;
 
 	public static String generateRandomISBN() {
 	        // Generate random digits for the first 9 positions
@@ -52,38 +61,46 @@ public class BookService {
 	        // Return the full ISBN-10 number
 	        return String.format("%d%d-%d%d%d-%d%d%d%d-%s", L1, L2, B1, B2, B3, V1, V2, V3, V4, checksum);
 	   } 
-	public void createBook(List<Book> books) {
+	
+	
+	public ResponseEntity<?> createBook(List<Book> books) {
 		
 		for(Book book : books) {
-			Book saveBook = new Book();
-			saveBook.setAuthor(book.getAuthor());
-			saveBook.setIBSN(generateRandomISBN());
-			saveBook.setName(book.getName());
+			if (book.getBOOK_NAME().equalsIgnoreCase("test")) {
+			    throw new BusinessException("Test books are not allowed");
+			}
+		
+			book.setISBN(generateRandomISBN());
+			book.setNumberOfBooksAvailable(1);
+			bookRepository.save(book);
 			
-			bookStore.put(id, saveBook);
-			id++;			
-			ResponseEntity.status(200);
+			
 			
 		}
+		
+		return  ResponseEntity.status(201).body(
+		        new GlobalMessages(
+		                201,
+		                "Books added successfully"
+		            )
+		        );
 	
 	}
 	public List<Book> getAllBooks(){
 		
-		return new ArrayList<>(bookStore.values());
+		return bookRepository.findAll();
 		
 	}
-	public ResponseEntity<Book> findBookByName(String name) {
+	public ResponseEntity<?> findBookByName(String name) {
 		
 		for (Map.Entry<Integer, Book> entry : bookStore.entrySet()) {
 			Book b = entry.getValue();
-			if(b.getName().compareTo(name) == 0) {
+			if(b.getBOOK_NAME().compareTo(name) == 0) {
 				
 				return ResponseEntity.status(HttpStatus.OK).body(b);
 			}
 		}
 		
-		return ResponseEntity.ok()
-	                .header("X-Message", "No books available")
-	                .body(new Book());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Book not Found");
 	}
 }
