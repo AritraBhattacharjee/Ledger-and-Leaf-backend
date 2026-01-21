@@ -1,19 +1,52 @@
 package com.demo.Model;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name="User")
 public class User {
-	String Member_ID;
+	@Id
+	@GeneratedValue(strategy = GenerationType.AUTO)
+	Long Member_ID;
+	@Column(name="Name",nullable=false)
 	String Name;
+	@Column(name="Phone", nullable = false)
 	String Phone;
+	@Column(name="Email", unique = true)
 	String Email;
-	double Security_Deposit;
-	LocalDate Date_Joining;
-	double outstandingFine;
-	public String getMember_ID() {
+	@Column(name="SecurityDeposit")
+	double SecurityDeposit;
+	@Column(name="DateOfJoining")
+	LocalDateTime DateOfJoining;
+	@Column(name="OutStandingFine")
+	double OutStandingFine;
+	
+	@Column(name="UpdatedAt")
+	LocalDateTime updatedAt;
+	
+	@PrePersist
+	 protected void onCreate() {
+			DateOfJoining = LocalDateTime.now();
+	    }
+	    
+	    @PreUpdate
+	    protected void onUpdate() {
+	        updatedAt = LocalDateTime.now();
+	    }
+	
+	public Long getMember_ID() {
 		return Member_ID;
 	}
-	public void setMember_ID(String member_ID) {
+	public void setMember_ID(Long member_ID) {
 		Member_ID = member_ID;
 	}
 	public String getName() {
@@ -34,23 +67,32 @@ public class User {
 	public void setEmail(String email) {
 		Email = email;
 	}
-	public double getSecurity_Deposit() {
-		return Security_Deposit;
+	public double getSecurityDeposit() {
+		return SecurityDeposit;
 	}
-	public void setSecurity_Deposit(double security_Deposit) {
-		Security_Deposit = security_Deposit;
+	public void setSecurityDeposit(double securityDeposit) {
+		SecurityDeposit = securityDeposit;
 	}
-	public LocalDate getDate_Joining() {
-		return Date_Joining;
+	public LocalDateTime getDateOfJoining() {
+		return DateOfJoining;
 	}
-	public void setDate_Joining(LocalDate date_Joining) {
-		Date_Joining = date_Joining;
+	public void setDateOfJoining(LocalDateTime dateOfJoining) {
+		DateOfJoining = dateOfJoining;
 	}
-	public double getOutstandingFine() {
-		return outstandingFine;
+	public double getOutStandingFine() {
+		return OutStandingFine;
 	}
-	public void setOutstandingFine(double outstandingFine) {
-		this.outstandingFine = outstandingFine;
+	public void setOutStandingFine(double outStandingFine) {
+		OutStandingFine = outStandingFine;
 	}
+
+	public LocalDateTime getUpdatedAt() {
+		return updatedAt;
+	}
+
+	public void setUpdatedAt(LocalDateTime updatedAt) {
+		this.updatedAt = updatedAt;
+	}
+	
 
 }

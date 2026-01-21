@@ -1,5 +1,7 @@
 package com.demo.Model;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -10,19 +12,85 @@ public class Book {
 	@Id()
 	@GeneratedValue(strategy = GenerationType.IDENTITY)  // Auto-generate ID
 	Long BookID;
-	@Column(name = "book_name", nullable = false)
+	@Column(name = "book_name", unique=true, nullable = false)
 	String BOOK_NAME;
 	@Column(name = "isbn", unique = true, nullable = false)
 	String ISBN;
-	@Column(name="author", unique = true, nullable = false)
+	@Column(name="author", nullable = false)
 	String AUTHOR;
 	@Column(name = "borrowedFlag")
 	boolean borrowedStatusFlag = false;
-	
 	@Column(name = "yearOfPublication")
 	int yearOfPublication;
 	@Column(name = "NumberOfBooksAvailable")
 	int NumberOfBooksAvailable;
+	
+	@Column(name = "created_at")
+	private LocalDateTime createdAt;
+	    
+	@Column(name = "updated_at")
+	private LocalDateTime updatedAt;
+	
+	@Column(name = "TotalNumberOfBooks")
+    private Integer TotalNumberOfBooks = 1;
+	
+	@Column(name="isActive")
+	private boolean isActive;
+	
+	private boolean addBookFlag;
+	
+	public boolean isActive() {
+		return isActive;
+	}
+
+	public void setActive(boolean isActive) {
+		this.isActive = isActive;
+	}
+
+	
+	public LocalDateTime getCreatedAt() {
+		return createdAt;
+	}
+
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
+	public LocalDateTime getUpdatedAt() {
+		return updatedAt;
+	}
+
+	public void setUpdatedAt(LocalDateTime updatedAt) {
+		this.updatedAt = updatedAt;
+	}
+
+	public Integer getTotalNumberOfBooks() {
+		return TotalNumberOfBooks;
+	}
+
+	public void setTotalNumberOfBooks(Integer totalNumberOfBooks) {
+		TotalNumberOfBooks = totalNumberOfBooks;
+	}
+	
+	
+	 @PrePersist
+	 protected void onCreate() {
+	        createdAt = LocalDateTime.now();
+	        updatedAt = LocalDateTime.now();
+	        // Initialize available copies if not set
+	        if (NumberOfBooksAvailable ==0) {
+	        	NumberOfBooksAvailable = TotalNumberOfBooks != null ? TotalNumberOfBooks : 1;
+	        }
+	    }
+	    
+	    @PreUpdate
+	    protected void onUpdate() {
+	        updatedAt = LocalDateTime.now();
+	    }
+	
+	
+	
+	
 	public Long getBookID() {
 		return BookID;
 	}
@@ -65,6 +133,14 @@ public class Book {
 	}
 	public void setNumberOfBooksAvailable(int numberOfBooksAvailable) {
 		NumberOfBooksAvailable = numberOfBooksAvailable;
+	}
+
+	public boolean isAddBookFlag() {
+		return addBookFlag;
+	}
+
+	public void setAddBookFlag(boolean addBookFlag) {
+		this.addBookFlag = addBookFlag;
 	}
 	
 //	public void deepCopy(Book book) {

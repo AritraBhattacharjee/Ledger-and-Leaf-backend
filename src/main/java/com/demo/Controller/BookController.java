@@ -5,8 +5,12 @@ import com.demo.Service.*;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,17 +30,15 @@ public class BookController {
 	@PostMapping("/addbooks")
 	public ResponseEntity<?> addBooks(@RequestBody List<Book> books)
 	{
-		for(Book book : books) {
-			System.out.println(book.getBOOK_NAME());
-			
-		}
+	
 		return bookservice.createBook(books);
 		
 	}
-	@GetMapping("/listbooks")
-	public ResponseEntity<List<Book>> ListAllBooks()
+	@GetMapping("/listAllBooks")
+	public ResponseEntity<Page<Book>> ListAllBooks(@RequestParam int page, @RequestParam int size)
 	{
-		return ResponseEntity.ok().body(bookservice.getAllBooks());
+		// have to handle not found cases
+		return ResponseEntity.ok().body(bookservice.getAllBooks(page,size));
 	}
 	
 	@GetMapping("/getbookbyname")
@@ -44,4 +46,24 @@ public class BookController {
 		
 		return bookservice.findBookByName(name);
 	}
+	@GetMapping("/getbookbyauthor")
+	public ResponseEntity<?> getBookByAuthor(@RequestParam String name, @RequestParam int page, @RequestParam int size){
+		
+		return bookservice.findBookByAuthor(name,page,size);
+	}
+	
+	@DeleteMapping("/deletebook")
+	public ResponseEntity<?> removeBook(@RequestBody Book book){
+		
+		return bookservice.removeBook(book);
+		
+	}
+	
+	@PatchMapping("/update/updatePrice/{price}")
+	public ResponseEntity<?> updateBook(@PathVariable Double price){
+		return null;
+		
+	}
+	
+	
 }
