@@ -2,6 +2,8 @@ package com.demo.Messages;
 
 import java.time.LocalDateTime;
 
+import org.springframework.data.domain.Page;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.*;
 
@@ -37,6 +39,12 @@ public class GlobalMessages {
 	}
 
 	public GlobalMessages(int statusCode, String message,Object books) {
+		super();
+		this.statusCode = statusCode;
+		this.Message = message;
+		this.obj = books;
+	}
+	public GlobalMessages(int statusCode, String message,Page<Object> books) {
 		super();
 		this.statusCode = statusCode;
 		this.Message = message;

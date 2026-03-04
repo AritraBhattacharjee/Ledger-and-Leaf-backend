@@ -1,5 +1,7 @@
 package com.demo.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.demo.DTO.BookDeleteDTO;
+import com.demo.DTO.BookResponse;
 import com.demo.ExceptionHandler.BusinessException;
 import com.demo.Messages.GlobalMessages;
 import com.demo.Model.Book;
@@ -66,7 +70,7 @@ public class BookService {
 	}
 
 	public boolean isPresentBook(Book book) {
-		int numberOfBooks = bookRepository.countBooksByName(book.getBOOK_NAME().toLowerCase());
+		int numberOfBooks = bookRepository.countBooksByNameContaining(book.getBookName().toLowerCase());
 		if (numberOfBooks == 0)
 			return false;
 		else
@@ -74,93 +78,258 @@ public class BookService {
 
 	}
 
-	public ResponseEntity<?> createBook(List<Book> books) {
+	
 
-		for (Book book : books) {
-			if (isPresentBook(book) && !book.isAddBookFlag()) {
+	 public List<Book> createBook(List<Book> books) {
+	        List<Book> createdBooks = new ArrayList<>();
+	        
+	        for (Book book : books) {
+	            validateBookForCreation(book);
+	            
+	            if (isPresentBook(book) && book.isAddBookFlag()) {
+	                Book existingBook = bookRepository.findBookByExactName(book.getBookName().toLowerCase());
+	                if (existingBook == null) {
+	                    throw new BusinessException("Book needs to be existing for addBookFlag to be true");
+	                }
+	                
+	                existingBook.setTotalNumberOfBooks(existingBook.getTotalNumberOfBooks() + 1);
+	                existingBook.setNumberOfBooksAvailable(existingBook.getNumberOfBooksAvailable() + 1);
+	                existingBook.setUpdatedAt(LocalDateTime.now());
+	                
+	                createdBooks.add(bookRepository.save(existingBook));
+	                continue;
+	            }
+	            
+	            // Create new book
+	            if (book.getIsbn() == null || book.getIsbn().trim().isEmpty()) {
+	                book.setIsbn(generateRandomISBN());
+	            }
+	            
+	            if (book.getNumberOfBooksAvailable() <= 0) {
+	                book.setNumberOfBooksAvailable(book.getTotalNumberOfBooks() != null ? 
+	                        book.getTotalNumberOfBooks() : 1);
+	            }
+	            
+	            book.setActive(true);
+	            createdBooks.add(bookRepository.save(book));
+	        }
+	      
+	        return createdBooks;
+	    }
+	 private void validateBookForCreation(Book book) {
+	        if (book.getBookName() == null || book.getBookName().trim().isEmpty()) {
+	            throw new BusinessException("Book name is required");
+	        }
+	        
+	        if (isPresentBook(book) && !book.isAddBookFlag()) {
+	            throw new BusinessException("Book '" + book.getBookName() + "' already exists. Use addBookFlag=true to add more copies.");
+	        }
+	    }
+	 public Page<BookResponse> getAllBooks(int page, int size, String direction, String sortBy) {
+	        validatePaginationParams(page, size);
+	        
+	        Sort sort = direction.equalsIgnoreCase("desc")
+	                ? Sort.by(sortBy).descending()
+	                : Sort.by(sortBy).ascending();
+	        
+	        Pageable pageable = PageRequest.of(page, size, sort);
+	        Page<Book> resultset = bookRepository.findAll(pageable);
+	        
+	        if (resultset.getTotalPages() < page) {
+	            throw new BusinessException("No more records to show. Requested page " + page + 
+	                                      " but only " + resultset.getTotalPages() + " pages available");
+	        }
+	        Page<BookResponse> responsePage = resultset.map(book -> new BookResponse(book));
+	        return responsePage;
+	    }
 
-				throw new BusinessException("Book Already Exists");
+	 public Page<Book> findBookByName(String name, int page, int size, String direction) {
+	        validateSearchParams(name, page, size);
+	        
+	        Sort sort = direction.equalsIgnoreCase("desc")
+	                ? Sort.by("bookName").descending()
+	                : Sort.by("bookName").ascending();
+	        
+	        Pageable pageable = PageRequest.of(page, size, sort);
+	        Page<Book> books = bookRepository.findBooksByNameContaining(name.toLowerCase(), pageable);
 
-			}
-			// with addbookflag, we specify if the book needs to be added seperately, or new record
-			// needs to be created, if book is not existing.
-			if (isPresentBook(book) && book.isAddBookFlag()) {
+	        if (!books.hasContent()) {
+	            throw new BusinessException("No books found with name containing: " + name);
+	        }
 
-				Book book_temp = bookRepository.searchBookByBookName(book.getBOOK_NAME().toLowerCase());
-				if (book_temp == null) {
-					return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new GlobalMessages(
-							HttpStatus.FORBIDDEN.value(), "Book needs to be existing for addBookFlag to be true"));
-				}
-				bookRepository.UpdateNumberOfBook(book_temp.getBOOK_NAME());
-				return ResponseEntity.status(HttpStatus.OK)
-						.body(new GlobalMessages(HttpStatus.OK.value(), "Book Added Successfully"));
-//				return 
+	        return books;
+	    }
+	 
+	 
+	 public Page<Book> findBookByAuthor(String name, int page, int size, String direction) {
+	        validateSearchParams(name, page, size);
+	        
+	        Sort sort = direction.equalsIgnoreCase("desc")
+	                ? Sort.by("author").descending()
+	                : Sort.by("author").ascending();
+	        
+	        Pageable pageable = PageRequest.of(page, size, sort);
+	        Page<Book> books = bookRepository.findBooksByAuthorContaining(name.toLowerCase(), pageable);
 
-			}
+	        if (books.getTotalElements() == 0) {
+	            throw new BusinessException("No books found with author containing: " + name);
+	        }
 
-			book.setISBN(generateRandomISBN());
-			book.setNumberOfBooksAvailable(1);
-			bookRepository.save(book);
+	        return books;
+	    }
+	public ResponseEntity<?> removeBook(BookDeleteDTO b) {
+			validateDeleteRequest(b);
+	        if (b.getBookName() == null || b.getBookName().trim().isEmpty()) {
+	            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+	                    .body(new GlobalMessages(HttpStatus.BAD_REQUEST.value(), 
+	                            "Book name is required for deletion"));
+	        }
+	        
+	        // ✅ USING JPA FIND METHOD
+	        Book book = bookRepository.findBookByExactName(b.getBookName().toLowerCase());
+	        
+	        if (book == null || !book.isActive()) {
+	            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+	                    .body(new GlobalMessages(HttpStatus.NOT_FOUND.value(), 
+	                            "Book not found or already deleted"));
+	        }
+	        
+	        if (book.getNumberOfBooksAvailable() == 0) {
+	            return ResponseEntity.status(HttpStatus.CONFLICT)
+	                    .body(new GlobalMessages(HttpStatus.CONFLICT.value(), 
+	                            "Cannot delete book while copies are borrowed"));
+	        }
+	        
+	        // ✅ SOFT DELETE - NO CUSTOM QUERY NEEDED
+	        if (book.getTotalNumberOfBooks() > 1) {
+	            // Reduce count instead of deleting - JPA HANDLES UPDATE
+	            book.setTotalNumberOfBooks(book.getTotalNumberOfBooks() - 1);
+	            book.setNumberOfBooksAvailable(book.getNumberOfBooksAvailable() - 1);
+	            book.setUpdatedAt(LocalDateTime.now());
+	            
+	            if (book.getTotalNumberOfBooks() <= 0) {
+	                book.setActive(false);
+	            }
+	            
+	            bookRepository.save(book);
+	            
+	            return ResponseEntity.status(HttpStatus.OK)
+	                    .body(new GlobalMessages(HttpStatus.OK.value(), 
+	                            "One copy removed successfully. Remaining copies: " + book.getTotalNumberOfBooks(), 
+	                            book));
+	        } else {
+	            // Last copy - soft delete
+	            book.setActive(false);
+	            book.setNumberOfBooksAvailable(0);
+	            book.setUpdatedAt(LocalDateTime.now());
+	            
+	            bookRepository.save(book);
+	            
+	            return ResponseEntity.status(HttpStatus.OK)
+	                    .body(new GlobalMessages(HttpStatus.OK.value(), 
+	                            "Book marked as inactive (soft delete)", 
+	                            book));
+	        }
+	    }
+	public ResponseEntity<?> updateBookPrice(Long bookId, BigDecimal newPrice) {
+		validatePriceUpdate(bookId,newPrice);
+        if (newPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("Price cannot be negative");
+        }
+        
+        // ✅ USING JPA FINDBYID
+        Optional<Book> optionalBook = bookRepository.findById(bookId);
+        
+        if (optionalBook.isEmpty() || !optionalBook.get().isActive()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new GlobalMessages(HttpStatus.NOT_FOUND.value(), 
+                            "Book not found or is inactive"));
+        }
+        
+        Book book = optionalBook.get();
+        book.setPrice(newPrice);
+        book.setUpdatedAt(LocalDateTime.now());
+        
+        // ✅ SAVE TRIGGERS UPDATE AUTOMATICALLY
+        Book updatedBook = bookRepository.save(book);
+        
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new GlobalMessages(HttpStatus.OK.value(), 
+                        "Book price updated successfully", 
+                        updatedBook));
+    }
+	 private void validatePaginationParams(int page, int size) {
+	        if (page < 0) {
+	            throw new BusinessException("Page number cannot be negative: " + page);
+	        }
+	        if (size < 1) {
+	            throw new BusinessException("Page size must be at least 1: " + size);
+	        }
+	        if (size > 100) {
+	            throw new BusinessException("Page size cannot exceed 100: " + size);
+	        }
+	    }
 
-		}
+	    private void validateSearchParams(String searchTerm, int page, int size) {
+	        if (searchTerm == null || searchTerm.trim().isEmpty()) {
+	            throw new BusinessException("Search term cannot be empty");
+	        }
+	        validatePaginationParams(page, size);
+	    }
 
-		return ResponseEntity.status(201).body(new GlobalMessages(201, "Books added successfully"));
+	    private void validateDeleteRequest(BookDeleteDTO deleteRequest) {
+	        if (deleteRequest == null) {
+	            throw new BusinessException("Delete request cannot be null");
+	        }
+	        if (deleteRequest.getBookName() == null || deleteRequest.getBookName().trim().isEmpty()) {
+	            throw new BusinessException("Book name is required for deletion");
+	        }
+	    }
 
-	}
+	    private void validatePriceUpdate(Long bookId, BigDecimal newPrice) {
+	        if (bookId == null) {
+	            throw new BusinessException("Book ID cannot be null");
+	        }
+	        if (newPrice == null) {
+	            throw new BusinessException("Price cannot be null");
+	        }
+	        if (newPrice.compareTo(BigDecimal.ZERO) < 0) {
+	            throw new BusinessException("Price cannot be negative: " + newPrice);
+	        }
+	        if (newPrice.compareTo(new BigDecimal("100000")) > 0) {
+	            throw new BusinessException("Price exceeds maximum limit of 100,000: " + newPrice);
+	        }
+	    }
+	public void decreaseBookCopies(String bookName) {
+        Book book = bookRepository.findBookByExactName(bookName.toLowerCase());
+        if (book == null) {
+            throw new BusinessException("Book not found: " + bookName);
+        }
+        
+        if (book.getTotalNumberOfBooks() <= 0) {
+            throw new BusinessException("No copies left to decrease");
+        }
+        
+        book.setTotalNumberOfBooks(book.getTotalNumberOfBooks() - 1);
+        book.setNumberOfBooksAvailable(book.getNumberOfBooksAvailable() - 1);
+        book.setUpdatedAt(LocalDateTime.now());
+        
+        bookRepository.save(book);
+    }
+    
 
-	public Page<Book> getAllBooks(int page, int size) {
-		Pageable pageable = PageRequest.of(page, size);
-		return bookRepository.findAll(pageable);
-
-	}
-
-	public ResponseEntity<?> findBookByName(String name) {
-
-		Book book = bookRepository.searchBookByBookName(name.toLowerCase());
-
-		if (book != null)
-			return ResponseEntity.status(HttpStatus.OK).body(book);
-
-		return ResponseEntity.status(HttpStatus.NOT_FOUND)
-				.body(new GlobalMessages(HttpStatus.NOT_FOUND.value(), "Book with given name not found"));
-	}
-
-	public ResponseEntity<?> findBookByAuthor(String name, int page, int size) {
-		Sort sort = Sort.by("AUTHOR").descending();
-
-		Pageable pageable = PageRequest.of(page, size, sort);
-		Page<Book> books = bookRepository.searchBookByAuthor(name.toLowerCase(), pageable);
-
-		if (books.getTotalElements()==0) {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(new GlobalMessages(HttpStatus.NOT_FOUND.value(), "Books with Given author is not found"));
-		}
-
-		return ResponseEntity.status(HttpStatus.OK)
-				.body(new GlobalMessages(HttpStatus.OK.value(), "Books with Given author are found", books));
-
-	}
-
-	public ResponseEntity<?> removeBook(Book b) {
-
-		Book book = bookRepository.searchBookByBookName(b.getBOOK_NAME().toLowerCase());
-		if (book == null || book.getNumberOfBooksAvailable() == 0) {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(new GlobalMessages(HttpStatus.NOT_FOUND.value(), "No book to be deleted"));
-		} else {
-			if (book.getTotalNumberOfBooks() > 1) {
-				bookRepository.decreaseNumberOfBooks(book.getBOOK_NAME().toLowerCase());
-				return ResponseEntity.status(HttpStatus.OK)
-						.body(new GlobalMessages(HttpStatus.OK.value(), "Given Book is Deleted", book));
-			} else {
-
-				// have to return suitable message
-				bookRepository.delete(book);
-				return ResponseEntity.status(HttpStatus.OK)
-						.body(new GlobalMessages(HttpStatus.OK.value(), "Given Book is Deleted", book));
-			}
-		}
-
-	}
+    @Transactional
+    public void increaseBookCopies(String bookName) {
+        Book book = bookRepository.findBookByExactName(bookName.toLowerCase());
+        if (book == null) {
+            throw new BusinessException("Book not found: " + bookName);
+        }
+        
+        book.setTotalNumberOfBooks(book.getTotalNumberOfBooks() + 1);
+        book.setNumberOfBooksAvailable(book.getNumberOfBooksAvailable() + 1);
+        book.setUpdatedAt(LocalDateTime.now());
+        
+        bookRepository.save(book);
+    }
 
 }

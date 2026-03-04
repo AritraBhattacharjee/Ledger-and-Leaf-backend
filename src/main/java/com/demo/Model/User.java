@@ -1,89 +1,209 @@
 package com.demo.Model;
 
-import java.time.LocalDateTime;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
-@Table(name="User")
+@Table(name = "library_members")
 public class User {
-	@Id
-	@GeneratedValue(strategy = GenerationType.AUTO)
-	Long Member_ID;
-	@Column(name="Name",nullable=false)
-	String Name;
-	@Column(name="Phone", nullable = false)
-	String Phone;
-	@Column(name="Email", unique = true)
-	String Email;
-	@Column(name="SecurityDeposit")
-	double SecurityDeposit;
-	@Column(name="DateOfJoining")
-	LocalDateTime DateOfJoining;
-	@Column(name="OutStandingFine")
-	double OutStandingFine;
-	
-	@Column(name="UpdatedAt")
-	LocalDateTime updatedAt;
-	
-	@PrePersist
-	 protected void onCreate() {
-			DateOfJoining = LocalDateTime.now();
-	    }
-	    
-	    @PreUpdate
-	    protected void onUpdate() {
-	        updatedAt = LocalDateTime.now();
-	    }
-	
-	public Long getMember_ID() {
-		return Member_ID;
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long userId;
+    
+    @NotBlank(message = "Full name is required")
+    @Size(min = 2, max = 100)
+    private String fullName;
+    
+    @NotBlank(message = "Email is required")
+    @Email
+    @Column(unique = true)
+    private String email;
+    
+    @Column
+    @Pattern(regexp = "^\\d{10}$", message = "Phone must be 10 digits")
+    private String phone;
+    
+    
+    @Column(nullable = false)
+    private String membershipId;
+    
+    @Column 
+    private boolean isActive;
+    
+    @Column
+    private int maxBorrowLimit ; 
+     
+    @Column
+    private int currentBorrowedCount;
+    
+    @Column
+    private BigDecimal totalFines;
+    
+    @Column
+    private LocalDateTime membershipStartDate;
+    
+    @Column
+    private LocalDateTime membershipEndDate;
+    
+  
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+        
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    
+    @Column
+    private Integer maxRenewCount;
+    
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<BorrowRecord> borrowRecords = new ArrayList<>();
+    
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
+    private List<Reservation> reservations = new ArrayList<>();
+    
+    @Version
+    protected int version;
+    
+    // Constructors, Getters, Setters, PrePersist
+    @PrePersist
+    protected void onCreate() {
+    	createdAt=LocalDateTime.now();
+    	updatedAt=LocalDateTime.now();
+    	maxBorrowLimit=5;
+    	membershipStartDate=LocalDateTime.now();
+    	membershipEndDate =  null;
+    	isActive=true;
+    	currentBorrowedCount=0;
+    	totalFines = BigDecimal.ZERO;
+    	maxRenewCount=5;
+    	
+        
+    }
+    @PostPersist
+    protected void afterCreate() {
+    	membershipId = "MEM-" + 
+                LocalDateTime.now().getYear() + "-" + this.userId; // Use userId after it's generated
+        
+    }
+    
+    
+
+	public Long getUserId() {
+		return userId;
 	}
-	public void setMember_ID(Long member_ID) {
-		Member_ID = member_ID;
+
+	public void setUserId(Long userId) {
+		this.userId = userId;
 	}
-	public String getName() {
-		return Name;
+
+	public String getFullName() {
+		return fullName;
 	}
-	public void setName(String name) {
-		Name = name;
+
+	public void setFullName(String fullName) {
+		this.fullName = fullName;
 	}
-	public String getPhone() {
-		return Phone;
-	}
-	public void setPhone(String phone) {
-		Phone = phone;
-	}
+
 	public String getEmail() {
-		return Email;
+		return email;
 	}
+
 	public void setEmail(String email) {
-		Email = email;
+		this.email = email;
 	}
-	public double getSecurityDeposit() {
-		return SecurityDeposit;
+
+	public String getPhone() {
+		return phone;
 	}
-	public void setSecurityDeposit(double securityDeposit) {
-		SecurityDeposit = securityDeposit;
+
+	public void setPhone(String phone) {
+		this.phone = phone;
 	}
-	public LocalDateTime getDateOfJoining() {
-		return DateOfJoining;
+
+	public String getMembershipId() {
+		return membershipId;
 	}
-	public void setDateOfJoining(LocalDateTime dateOfJoining) {
-		DateOfJoining = dateOfJoining;
+
+	public void setMembershipId(String membershipId) {
+		this.membershipId = membershipId;
 	}
-	public double getOutStandingFine() {
-		return OutStandingFine;
+
+	public boolean isActive() {
+		return isActive;
 	}
-	public void setOutStandingFine(double outStandingFine) {
-		OutStandingFine = outStandingFine;
+
+	public void setActive(boolean isActive) {
+		this.isActive = isActive;
+	}
+
+	public int getMaxBorrowLimit() {
+		return maxBorrowLimit;
+	}
+
+	public void setMaxBorrowLimit(int maxBorrowLimit) {
+		this.maxBorrowLimit = maxBorrowLimit;
+	}
+
+	public int getCurrentBorrowedCount() {
+		return currentBorrowedCount;
+	}
+
+	public void setCurrentBorrowedCount(int currentBorrowedCount) {
+		this.currentBorrowedCount = currentBorrowedCount;
+	}
+
+	public BigDecimal getTotalFines() {
+		return totalFines;
+	}
+
+	public void setTotalFines(BigDecimal totalFines) {
+		this.totalFines = totalFines;
+	}
+
+	public LocalDateTime getMembershipStartDate() {
+		return membershipStartDate;
+	}
+
+	public void setMembershipStartDate(LocalDateTime membershipStartDate) {
+		this.membershipStartDate = membershipStartDate;
+	}
+
+	public LocalDateTime getMembershipEndDate() {
+		return membershipEndDate;
+	}
+
+	public void setMembershipEndDate(LocalDateTime membershipEndDate) {
+		this.membershipEndDate = membershipEndDate;
+	}
+
+	public List<BorrowRecord> getBorrowRecords() {
+		return borrowRecords;
+	}
+
+	public void setBorrowRecords(List<BorrowRecord> borrowRecords) {
+		this.borrowRecords = borrowRecords;
+	}
+
+	public List<Reservation> getReservations() {
+		return reservations;
+	}
+
+	public void setReservations(List<Reservation> reservations) {
+		this.reservations = reservations;
+	}
+
+	public LocalDateTime getCreatedAt() {
+		return createdAt;
+	}
+
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
 	}
 
 	public LocalDateTime getUpdatedAt() {
@@ -93,6 +213,20 @@ public class User {
 	public void setUpdatedAt(LocalDateTime updatedAt) {
 		this.updatedAt = updatedAt;
 	}
-	
 
+	public int getVersion() {
+		return version;
+	}
+
+	public void setVersion(int version) {
+		this.version = version;
+	}
+	public Integer getMaxRenewCount() {
+		return maxRenewCount;
+	}
+	public void setMaxRenewCount(Integer maxRenewCount) {
+		this.maxRenewCount = maxRenewCount;
+	}
+    
+    
 }
