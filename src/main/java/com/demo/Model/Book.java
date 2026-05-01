@@ -2,6 +2,7 @@ package com.demo.Model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Year;
 
 import jakarta.persistence.*;
 
@@ -26,8 +27,11 @@ public class Book {
     @Column(name = "book_name", unique=true, nullable = false)
     private String bookName;
     
-    @NotBlank(message = "ISBN is required")
-   // @Pattern(regexp = "^(?:\\d{9}[\\dX]|\\d{13})$", message = "Invalid ISBN format")
+
+    @Pattern(
+            regexp = "^(?:97(?:8|9)-\\d{1,5}-\\d{1,7}-\\d{1,7}-\\d|97(?:8|9)\\d{10})$",
+            message = "Invalid ISBN-13 format. Example: 978-0-306-40615-7"
+        )
     @Column(name = "isbn", unique = true, nullable = false)
     private String isbn;
     
@@ -40,7 +44,7 @@ public class Book {
     private boolean borrowedStatusFlag = false;
     
     @Min(value = 1000, message = "Year of publication must be after 1000")
-    @Max(value = 2024, message = "Year of publication cannot be in the future")
+    @Max(value = 2100, message = "Year of publication is unrealistically far in the future")
     @Column(name = "year_of_publication")
     private int yearOfPublication;
     
@@ -239,7 +243,11 @@ public class Book {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
         isActive = true;
-        
+        // Year of publication cannot be greater that the current year
+        if (yearOfPublication > Year.now().getValue()) {
+            throw new IllegalArgumentException(
+                "Year of publication cannot be in the future: " + yearOfPublication);
+        }
         // Initialize available copies if not set
         if (numberOfBooksAvailable <= 0) {
             numberOfBooksAvailable = totalNumberOfBooks != null ? totalNumberOfBooks : 1;

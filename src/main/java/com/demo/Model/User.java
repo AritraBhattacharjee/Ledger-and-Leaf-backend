@@ -30,7 +30,8 @@ public class User {
     private String phone;
     
     
-    @Column(nullable = false)
+    @Column(nullable = true) // change from false to true, because while creation, I will nnot send this in request, so 
+    //might cause some constraint issue
     private String membershipId;
     
     @Column 

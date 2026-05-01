@@ -1,5 +1,4 @@
 package com.demo.SchedulingJobs;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -117,4 +116,15 @@ public class ScheduledTasks {
         
         System.out.println("=== Reminders sent: " + reminderCount + " ===");
     }
+   /* @Scheduled(fixedRate = 3_600_000) // every 1 hour
+    public void cleanupExpiredReservations() {
+        log.info("Reservation expiry scan started at {}", LocalDateTime.now());
+        try {
+            reservationService.processExpiredReservations();
+        } catch (Exception e) {
+            // Catch here so one bad reservation doesn't kill the entire scheduled run
+            log.error("Error during reservation expiry cleanup", e);
+        }
+        log.info("Reservation expiry scan completed at {}", LocalDateTime.now());
+    }*/
 }

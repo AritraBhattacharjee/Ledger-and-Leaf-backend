@@ -35,4 +35,11 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     boolean existsByUserAndBookAndStatus(User user, Book book, String status);
     Page<BorrowRecord> findByUser(User user, Pageable pageable);
     Page<BorrowRecord> findByUserAndStatus(User user, String status, Pageable pageable);
+    
+    @Query("SELECT b FROM BorrowRecord b WHERE b.user.userId = :userId")
+    List<BorrowRecord> findByUserId(@Param("userId") Long userId);
+
+    @Query("SELECT b FROM BorrowRecord b WHERE b.user.userId = :userId AND b.status = :status")
+    List<BorrowRecord> findByUserIdAndStatus(@Param("userId") Long userId, @Param("status") String status);
+
 }
