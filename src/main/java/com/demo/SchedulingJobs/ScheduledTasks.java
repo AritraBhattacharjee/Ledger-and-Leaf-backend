@@ -35,6 +35,7 @@ public class ScheduledTasks {
      * TASK 1: Calculate overdue fines - Runs daily at midnight
      */
     @Scheduled(cron = "0 0 0 * * *")
+    //@Scheduled(cron = "*/1 * * * * *") // for testing
     @Transactional
     public void calculateOverdueFines() {
         System.out.println("=== Running overdue fine calculation ===");
@@ -115,6 +116,21 @@ public class ScheduledTasks {
         }
         
         System.out.println("=== Reminders sent: " + reminderCount + " ===");
+    }
+    
+    /**
+     * TASK 4: Reconcile books with spare copies against anyone still queued -
+     * Runs every 15 minutes. This is the safety net described above
+     * processReturnAndNotifyQueue(): most notifications happen instantly on
+     * a return or an expiry, but this sweep catches anything that slipped
+     * through (e.g. a restock, or a missed trigger) so no one is left
+     * waiting on a copy that's actually sitting on the shelf.
+     */
+    @Scheduled(fixedRate = 900_000) // every 15 minutes
+    public void syncReservationQueues() {
+        System.out.println("=== Reconciling reservation queues against available copies ===");
+        int notified = reservationService.syncQueueNotifications();
+        System.out.println("=== Queue reconciliation complete. Notified " + notified + " ===");
     }
    /* @Scheduled(fixedRate = 3_600_000) // every 1 hour
     public void cleanupExpiredReservations() {

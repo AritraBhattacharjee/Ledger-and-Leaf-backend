@@ -1,6 +1,7 @@
 package com.demo.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,16 +24,17 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     
     List<BorrowRecord> findByStatusAndDueDateBetween(String status, LocalDateTime start, LocalDateTime end);
     
-    @Query("SELECT b FROM BorrowRecord b WHERE b.user.id = :userId AND b.status = 'BORROWED'")
+    @Query("SELECT b FROM BorrowRecord b WHERE b.user.userId = :userId AND b.status = 'BORROWED'")
     List<BorrowRecord> findActiveBorrowsByUserId(@Param("userId") Long userId);
     
     @Query("SELECT b FROM BorrowRecord b WHERE b.status = 'OVERDUE'")
     List<BorrowRecord> findAllOverdueRecords();
     
-    @Query("SELECT COUNT(b) FROM BorrowRecord b WHERE b.user.id = :userId AND b.status = 'BORROWED'")
+    @Query("SELECT COUNT(b) FROM BorrowRecord b WHERE b.user.userId = :userId AND b.status = 'BORROWED'")
     int countActiveBorrowsByUser(@Param("userId") Long userId);
     
     boolean existsByUserAndBookAndStatus(User user, Book book, String status);
+    Optional<BorrowRecord> findByUserAndBookAndStatusIn(User user, Book book, Collection<String> statuses);
     Page<BorrowRecord> findByUser(User user, Pageable pageable);
     Page<BorrowRecord> findByUserAndStatus(User user, String status, Pageable pageable);
     

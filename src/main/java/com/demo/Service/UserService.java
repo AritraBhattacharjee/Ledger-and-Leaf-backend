@@ -122,6 +122,16 @@ public class UserService {
         return new UserResponse(user);
     }
     
+    // Used by GET /users/me so the frontend can resolve the logged-in user's
+    // own profile (userId, fines, membership dates, etc) straight from the
+    // JWT identity, without needing the ADMIN-only /users/{id} endpoint.
+    public UserResponse getCurrentUserByEmail(String email) {
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new BusinessException("No account found for the logged-in session"));
+        
+        return new UserResponse(user);
+    }
+    
     public Page<UserResponse> getActiveUsers(
             int page, 
             int size, 

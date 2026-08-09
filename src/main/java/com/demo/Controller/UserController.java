@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.demo.DTO.LoginRequestResponse;
@@ -41,6 +42,16 @@ public class UserController {
             .body(new GlobalMessages(201, "Login Successful", loggedInUser));
     }
    
+    // Any authenticated user (USER or ADMIN) can resolve their own profile.
+    // The email is taken from the verified JWT subject, never from client input,
+    // so a user can only ever fetch their own record through this route.
+    @GetMapping("/me")
+    public ResponseEntity<GlobalMessages> getCurrentUser(Authentication authentication) {
+        String email = authentication.getName();
+        UserResponse user = userService.getCurrentUserByEmail(email);
+        return ResponseEntity.ok(new GlobalMessages(HttpStatus.OK.value(), "Current user retrieved", user));
+    }
+
     @GetMapping("/search")
     public ResponseEntity<GlobalMessages> searchUsersByName(
             @RequestParam String name,

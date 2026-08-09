@@ -16,6 +16,9 @@ public class UserResponse {
 	private BigDecimal totalFines;
 	private LocalDateTime membershipStartDate;
 	private LocalDateTime membershipEndDate;
+	private String membershipId;
+	
+	private boolean active;
 	private String token;
 	public UserResponse() {}
 	public UserResponse(User user) {
@@ -26,6 +29,8 @@ public class UserResponse {
 		this.totalFines = user.getTotalFines();
 		this.membershipStartDate = user.getMembershipStartDate();
 		this.membershipEndDate=user.getMembershipEndDate();
+		this.membershipId = user.getMembershipId();
+		this.active = user.isActive();
 		
 	}
 	public UserResponse(User user,String token) {
@@ -36,7 +41,9 @@ public class UserResponse {
 		this.totalFines = user.getTotalFines();
 		this.membershipStartDate = user.getMembershipStartDate();
 		this.membershipEndDate=user.getMembershipEndDate();
+		this.active = user.isActive();
 		this.token = token;
+		this.membershipId = user.getMembershipId();
 	}
 	public String getToken() {
 		return token;
@@ -57,6 +64,8 @@ public class UserResponse {
 			temp.totalFines = user.getTotalFines();
 			temp.membershipStartDate = user.getMembershipStartDate();
 			temp.membershipEndDate=user.getMembershipEndDate();
+			temp.active = user.isActive();
+			temp.membershipId = user.getMembershipId();
 			response.add(temp);
 		}
 		return response;
@@ -109,6 +118,18 @@ public class UserResponse {
 	}
 	public void setMembershipEndDate(LocalDateTime membershipEndDate) {
 		this.membershipEndDate = membershipEndDate;
+	}
+	public boolean isActive() {
+		return active;
+	}
+	public void setActive(boolean active) {
+		this.active = active;
+	}
+	public String getMembershipId() {
+		return membershipId;
+	}
+	public void setMembershipId(String membershipId) {
+		this.membershipId = membershipId;
 	}
 	
 }

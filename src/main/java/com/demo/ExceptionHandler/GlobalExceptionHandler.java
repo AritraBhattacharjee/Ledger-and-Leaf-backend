@@ -12,6 +12,14 @@ import com.demo.Messages.GlobalMessages;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+	@ExceptionHandler(BusinessException.class)
+	public ResponseEntity<?> handleBusinessException(BusinessException ex) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+	            new GlobalMessages(
+	                HttpStatus.BAD_REQUEST.value(),
+	                ex.getMessage()
+	            ));
+	}
 	
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<?> handleAnyException(Exception ex){
@@ -24,6 +32,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<?> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new GlobalMessages(500,"Insufficient Priviledge to Access this route",ex.getMessage()));
+                .body(new GlobalMessages(HttpStatus.FORBIDDEN.value(),
+                		"Insufficient privilege to access this route", ex.getMessage()));
     }
 }

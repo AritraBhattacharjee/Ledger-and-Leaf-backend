@@ -9,6 +9,8 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +47,7 @@ public class BorrowRecordService {
         validateBorrowRequest(request);
         
         // Get entities
-        User user = getUserById(request.getUserId());
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         // Business validations
@@ -80,12 +82,13 @@ public class BorrowRecordService {
     @Transactional
     public BorrowResponseDTO returnBook(BorrowRequestDTO request) {
         // Get entities
-        User user = getUserById(request.getUserId());
+        validateBorrowRequest(request);
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         // Find active borrow record
         BorrowRecord record = borrowRecordRepository
-            .findByUserAndBookAndStatus(user, book, "BORROWED")
+            .findByUserAndBookAndStatusIn(user, book, List.of("BORROWED", "OVERDUE"))
             .orElseThrow(() -> new BusinessException("No active borrow record found for this user and book"));
         
         LocalDateTime now = LocalDateTime.now();
@@ -94,12 +97,13 @@ public class BorrowRecordService {
         if (now.isAfter(record.getDueDate())) {
             long daysLate = ChronoUnit.DAYS.between(record.getDueDate(), now);
             BigDecimal fine = DAILY_FINE.multiply(BigDecimal.valueOf(daysLate));
+            BigDecimal previousFine = record.getFineAmount() != null ? record.getFineAmount() : BigDecimal.ZERO;
             record.setFineAmount(fine);
-            record.setStatus("OVERDUE");
+            record.setStatus("RETURNED");
             record.setOverdue(true);
             
-            // Add to user's total fines
-            user.setTotalFines(user.getTotalFines().add(fine));
+            BigDecimal currentFines = user.getTotalFines() != null ? user.getTotalFines() : BigDecimal.ZERO;
+            user.setTotalFines(currentFines.subtract(previousFine).add(fine).max(BigDecimal.ZERO));
         } else {
             record.setStatus("RETURNED");
         }
@@ -128,7 +132,8 @@ public class BorrowRecordService {
     @Transactional
     public BorrowResponseDTO renewBook(BorrowRequestDTO request) {
         // Get entities
-        User user = getUserById(request.getUserId());
+        validateBorrowRequest(request);
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         // Find active borrow record
@@ -164,7 +169,7 @@ public class BorrowRecordService {
     }
     
     public List<BorrowResponseDTO> getUserBorrowHistory(Long userId, String status) {
-        User user = getUserById(userId);
+        User user = getAuthorizedUser(userId);
         
         List<BorrowRecord> records;
         if (status != null && !status.isEmpty()) {
@@ -181,6 +186,7 @@ public class BorrowRecordService {
     }
     
     public List<BorrowResponseDTO> getUserActiveBorrows(Long userId) {
+        getAuthorizedUser(userId);
         List<BorrowRecord> records = borrowRecordRepository.findActiveBorrowsByUserId(userId);
         return records.stream()
             .map(BorrowResponseDTO::new)
@@ -227,6 +233,10 @@ public class BorrowRecordService {
         if (alreadyBorrowed) {
             throw new BusinessException("You already have a copy of this book");
         }
+
+        if (reservationService.isBookHeldForAnotherUser(user, book)) {
+            throw new BusinessException("This book copy is reserved for another user");
+        }
         
         // Check borrow limit
         int activeCount = borrowRecordRepository.countActiveBorrowsByUser(user.getUserId());
@@ -247,7 +257,7 @@ public class BorrowRecordService {
         }
     }
     public Page<BorrowResponseDTO> getUserBorrowHistoryPaginated(Long userId, String status, Pageable pageable) {
-        User user = getUserById(userId);
+        User user = getAuthorizedUser(userId);
         
         Page<BorrowRecord> recordPage;
         if (status != null && !status.isEmpty()) {
@@ -258,5 +268,22 @@ public class BorrowRecordService {
         }
         
         return recordPage.map(BorrowResponseDTO::new);
+    }
+
+    private User getAuthorizedUser(Long requestedUserId) {
+        User user = getUserById(requestedUserId);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getName() == null) {
+            throw new BusinessException("Authentication is required");
+        }
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+            .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (!isAdmin && !authentication.getName().equalsIgnoreCase(user.getEmail())) {
+            throw new BusinessException("You are not allowed to access another user's records");
+        }
+
+        return user;
     }
 }

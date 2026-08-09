@@ -13,6 +13,8 @@ public class BookResponse {
 	private String bookName;
 	private String author;
 	private int yearOfPublication;
+	private int numberOfBooksAvailable;
+
 	private BigDecimal price;
 	public BookResponse() {}
 	public BookResponse(Book book) {
@@ -21,6 +23,7 @@ public class BookResponse {
 		this.author=book.getAuthor();
 		this.yearOfPublication=book.getYearOfPublication();
 		this.price=book.getPrice();	
+		this.numberOfBooksAvailable = book.getNumberOfBooksAvailable();
 	}
 	
 	public List<BookResponse> BookResponses(List<Book> books) {
@@ -32,6 +35,7 @@ public class BookResponse {
 			temp.author = book.getAuthor();
 			temp.yearOfPublication = book.getYearOfPublication();
 			temp.price=book.getPrice();
+			temp.numberOfBooksAvailable=book.getNumberOfBooksAvailable();
 			response.add(temp);
 		}
 		return response;
@@ -69,7 +73,13 @@ public class BookResponse {
 		this.price = price;
 	}
 	
-	
+	public int getNumberOfBooksAvailable() {
+		return numberOfBooksAvailable;
+	}
+	public void setNumberOfBooksAvailable(int numberOfBooksAvailable) {
+		this.numberOfBooksAvailable = numberOfBooksAvailable;
+	}
+
 	
 	
 }

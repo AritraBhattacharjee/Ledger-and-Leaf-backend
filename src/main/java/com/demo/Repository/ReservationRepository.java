@@ -72,5 +72,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Query("SELECT COUNT(r) FROM Reservation r WHERE r.book = :book AND r.status = 'QUEUED'")
     int countQueuedReservationsByBook(@Param("book") Book book);
 
+    // Safety-net sweep: every distinct book that currently has at least one
+    // QUEUED reservation. Used to catch cases where a book's available count
+    // increases through a path other than a return/expiry (e.g. an admin
+    // restocking copies), which wouldn't otherwise trigger a NOTIFIED check.
+    @Query("SELECT DISTINCT r.book FROM Reservation r WHERE r.status = 'QUEUED'")
+    List<Book> findDistinctBooksWithQueuedReservations();
+
     
 }

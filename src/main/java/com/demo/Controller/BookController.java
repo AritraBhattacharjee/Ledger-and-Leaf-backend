@@ -81,7 +81,6 @@ public class BookController {
 	
 	 @DeleteMapping("/deletebook")
 	    public ResponseEntity<?> removeBook(@Valid @RequestBody BookDeleteDTO bookrequest) {
-	        //Book deletedBook = bookservice.removeBook(bookrequest);
 	        return ResponseEntity.ok(new GlobalMessages(200, "Book deleted successfully", bookservice.removeBook(bookrequest)));
 	    }
 	
@@ -90,7 +89,6 @@ public class BookController {
 	            @PathVariable Long id,
 	            @RequestParam Double price) {
 	        
-	        //Book updatedBook = bookservice.updateBookPrice(id, BigDecimal.valueOf(price));
 	        return ResponseEntity.ok(new GlobalMessages(200, "Price updated successfully", bookservice.updateBookPrice(id, BigDecimal.valueOf(price))));
 	    }
 	

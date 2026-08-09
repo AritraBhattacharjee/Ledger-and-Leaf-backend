@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +39,7 @@ public class ReservationService {
     @Transactional
     public ReservationResponseDTO reserveBook(BorrowRequestDTO request) {
         // Get entities
-        User user = getUserById(request.getUserId());
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         // Check if book is actually unavailable
@@ -75,7 +77,7 @@ public class ReservationService {
     
     @Transactional
     public ReservationResponseDTO cancelReservation(BorrowRequestDTO request) {
-        User user = getUserById(request.getUserId());
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         Reservation reservation = reservationRepository
@@ -93,7 +95,7 @@ public class ReservationService {
     
     @Transactional
     public ReservationResponseDTO claimReservedBook(BorrowRequestDTO request) {
-        User user = getUserById(request.getUserId());
+        User user = getAuthorizedUser(request.getUserId());
         Book book = getBookById(request.getBookId());
         
         // Find notified reservation
@@ -118,10 +120,9 @@ public class ReservationService {
             throw new BusinessException("Reservation has expired. Please make a new reservation.");
         }
         
-        // Book should be available (1 copy was reserved for this user)
-        if (book.getNumberOfBooksAvailable() <= 0) {
-            throw new BusinessException("Reserved book not available. Please contact librarian.");
-        }
+        // Temporarily release the held copy so the common borrow flow can consume it.
+        book.setNumberOfBooksAvailable(book.getNumberOfBooksAvailable() + 1);
+        bookRepository.save(book);
         
         // Borrow the book - this will decrease available count by 1
         // Since the book was reserved, available count should be at least 1
@@ -165,9 +166,9 @@ public class ReservationService {
                 first.setExpiryDate(LocalDateTime.now().plusHours(48));
                 reservationRepository.save(first);
                 
-                // Reserve one copy for this user (don't increase available count further)
-                // The book was already made available (+1) in returnBook()
-                // Now we're reserving it for this user, so no change to available count
+                // Hold one available copy for this reservation until it is claimed or expires.
+                book.setNumberOfBooksAvailable(Math.max(0, book.getNumberOfBooksAvailable() - 1));
+                bookRepository.save(book);
                 
                 System.out.println("NOTIFIED: User " + first.getUser().getEmail() + 
                                  " for book '" + book.getBookName() + 
@@ -189,7 +190,7 @@ public class ReservationService {
             reservation.setStatus("EXPIRED");
             reservationRepository.save(reservation);
             
-            // Return the book to available pool
+            // Return the held copy to the available pool.
             Book book = reservation.getBook();
             book.setNumberOfBooksAvailable(book.getNumberOfBooksAvailable() + 1);
             bookRepository.save(book);
@@ -200,6 +201,43 @@ public class ReservationService {
             System.out.println("EXPIRED: User " + reservation.getUser().getEmail() + 
                              " for book '" + book.getBookName() + "'");
         }
+    }
+    
+    /**
+     * Safety-net sweep, intended to run on a schedule. Reconciles any book
+     * that currently has available copies AND a non-empty queue, notifying
+     * as many people as there are copies to spare. This exists because
+     * processReturnAndNotifyQueue() is otherwise only triggered reactively
+     * (on a return, or an expiry) — it protects against any other code path
+     * that changes numberOfBooksAvailable without going through that trigger
+     * (e.g. an admin restocking a title), and against missed/failed calls.
+     */
+    @Transactional
+    public int syncQueueNotifications() {
+        List<Book> booksWithQueue = reservationRepository.findDistinctBooksWithQueuedReservations();
+        int notifiedCount = 0;
+        
+        for (Book book : booksWithQueue) {
+            // Re-fetch to make sure we're working off the latest available count.
+            Book current = bookRepository.findById(book.getBookId()).orElse(book);
+            
+            // A book can have multiple free copies and multiple queued people at
+            // once (e.g. after a restock) - notify one person per available copy,
+            // capped by however many are still queued, so we don't loop forever.
+            int guard = reservationRepository.countQueuedReservationsByBook(current);
+            while (current.getNumberOfBooksAvailable() > 0 && guard-- > 0) {
+                int beforeCount = reservationRepository.countQueuedReservationsByBook(current);
+                if (beforeCount == 0) break;
+                
+                processReturnAndNotifyQueue(current);
+                notifiedCount++;
+                
+                // Refresh state before deciding whether to notify another copy's worth.
+                current = bookRepository.findById(current.getBookId()).orElse(current);
+            }
+        }
+        
+        return notifiedCount;
     }
     
     public QueueResponseDTO getBookQueue(Long bookId) {
@@ -216,7 +254,7 @@ public class ReservationService {
     }
     
     public List<ReservationResponseDTO> getUserReservations(Long userId, String status) {
-        User user = getUserById(userId);
+        User user = getAuthorizedUser(userId);
         
         List<Reservation> reservations;
         if ("QUEUED".equals(status)) {
@@ -236,6 +274,12 @@ public class ReservationService {
         List<Reservation> queued = reservationRepository.findQueuedReservationsByBook(book);
         return !queued.isEmpty();
     }
+
+    public boolean isBookHeldForAnotherUser(User user, Book book) {
+        return reservationRepository.findActiveReservationsByBook(book).stream()
+            .anyMatch(reservation -> "NOTIFIED".equals(reservation.getStatus())
+                && !reservation.getUser().getUserId().equals(user.getUserId()));
+    }
     
     public boolean hasActiveReservation(User user, Book book) {
         return reservationRepository.findQueuedReservationByBookAndUser(book, user).isPresent();
@@ -251,5 +295,22 @@ public class ReservationService {
     private Book getBookById(Long id) {
         return bookRepository.findById(id)
             .orElseThrow(() -> new BusinessException("Book not found with ID: " + id));
+    }
+
+    private User getAuthorizedUser(Long requestedUserId) {
+        User user = getUserById(requestedUserId);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getName() == null) {
+            throw new BusinessException("Authentication is required");
+        }
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+            .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (!isAdmin && !authentication.getName().equalsIgnoreCase(user.getEmail())) {
+            throw new BusinessException("You are not allowed to access another user's records");
+        }
+
+        return user;
     }
 }
