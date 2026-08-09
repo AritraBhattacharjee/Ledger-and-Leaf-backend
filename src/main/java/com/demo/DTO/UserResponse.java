@@ -16,6 +16,7 @@ public class UserResponse {
 	private BigDecimal totalFines;
 	private LocalDateTime membershipStartDate;
 	private LocalDateTime membershipEndDate;
+	private String token;
 	public UserResponse() {}
 	public UserResponse(User user) {
 		this.userId=user.getUserId();
@@ -25,6 +26,23 @@ public class UserResponse {
 		this.totalFines = user.getTotalFines();
 		this.membershipStartDate = user.getMembershipStartDate();
 		this.membershipEndDate=user.getMembershipEndDate();
+		
+	}
+	public UserResponse(User user,String token) {
+		this.userId=user.getUserId();
+		this.fullName = user.getFullName();
+		this.email = user.getEmail();
+		this.phone = user.getPhone();
+		this.totalFines = user.getTotalFines();
+		this.membershipStartDate = user.getMembershipStartDate();
+		this.membershipEndDate=user.getMembershipEndDate();
+		this.token = token;
+	}
+	public String getToken() {
+		return token;
+	}
+	public void setToken(String token) {
+		this.token = token;
 	}
 	public static List<UserResponse> UserResponses(List<User> users) {
 		List<UserResponse> response= new ArrayList<UserResponse>();

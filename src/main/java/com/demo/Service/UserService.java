@@ -1,19 +1,29 @@
 package com.demo.Service;
 
+
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+
+
+//import org.springframework.security.authentication.AuthenticationManager;
+//import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+//import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.demo.DTO.LoginRequestResponse;
 import com.demo.DTO.UserResponse;
 import com.demo.ExceptionHandler.BusinessException;
 import com.demo.Model.User;
 import com.demo.Repository.UserRepository;
+import com.demo.config.JwtUtil;
 
 @Service
 public class UserService {
@@ -21,6 +31,14 @@ public class UserService {
     @Autowired
     private UserRepository userRepository;
     
+  /*  @Autowired
+    private AuthenticationManager authenticationManager;*/
+    
+    @Autowired
+    private JwtUtil jwtUtil;
+    
+    @Autowired
+    private PasswordEncoder passwordEncoder;
     @Transactional
     public UserResponse createUser(User user) {
         // Check if email already exists
@@ -32,11 +50,39 @@ public class UserService {
         if (user.getFullName() == null || user.getFullName().trim().isEmpty()) {
             throw new BusinessException("Full name is required");
         }
-        
+        String password = user.getPassword();
+        String encodedPassword = passwordEncoder.encode(password);
+        user.setPassword(encodedPassword);
         User savedUser = userRepository.save(user);
-        return new UserResponse(savedUser);
+        /*Authentication authentication = authenticationManager.authenticate(
+        		new UsernamePasswordAuthenticationToken(
+        				user.getEmail(),
+        				user.getPassword()
+        				));*/
+        String token = jwtUtil.generateToken(user.getEmail(), user.getRole());
+        
+        return new UserResponse(savedUser,token);
     }
-    
+    public LoginRequestResponse loggedInUser(LoginRequestResponse loginRequest)
+    {
+    	Optional<User> user = userRepository.findByEmail(loginRequest.getUsername());
+    	if(user.isEmpty()) {
+    		throw new BusinessException("Email doesnot Exists");
+    	}
+    	boolean isPasswordCorrect = passwordEncoder.matches(loginRequest.getPassword(), user.get().getPassword());
+    	if(!isPasswordCorrect) {
+    		throw new BusinessException("Password Is Invalid");
+    	}
+    	/*Authentication authentication = authenticationManager.authenticate(
+    			new UsernamePasswordAuthenticationToken(
+    					loginRequest.getUsername(),
+    					loginRequest.getPassword()));*/
+    	//String token = jwtUtil.generateToken(authentication.getName(),"ROLE_USER");
+    	String token = jwtUtil.generateToken(user.get().getEmail(),user.get().getRole());
+    	
+    	return new LoginRequestResponse(loginRequest.getUsername(), token, LocalDateTime.now());
+    	
+    }
     public Page<UserResponse> getUsersByName(
             String name, 
             int page, 

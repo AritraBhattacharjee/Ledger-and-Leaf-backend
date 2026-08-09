@@ -30,6 +30,13 @@ public class User {
     private String phone;
     
     
+    @Column
+    private String password;
+    
+    @Column
+    private String Role;
+    
+    
     @Column(nullable = true) // change from false to true, because while creation, I will nnot send this in request, so 
     //might cause some constraint issue
     private String membershipId;
@@ -59,7 +66,8 @@ public class User {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
     
-    @Column
+
+	@Column
     private Integer maxRenewCount;
     
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL)
@@ -71,6 +79,7 @@ public class User {
     @Version
     protected int version;
     
+    //String token;
     // Constructors, Getters, Setters, PrePersist
     @PrePersist
     protected void onCreate() {
@@ -83,17 +92,35 @@ public class User {
     	currentBorrowedCount=0;
     	totalFines = BigDecimal.ZERO;
     	maxRenewCount=5;
+    	Role = "ROLE_USER";
     	
         
     }
-    @PostPersist
+    public String getPassword() {
+		return password;
+	}
+	public void setPassword(String password) {
+		this.password = password;
+	}
+	public String getRole() {
+		return Role;
+	}
+	public void setRole(String role) {
+		Role = role;
+	}
+	@PostPersist
     protected void afterCreate() {
     	membershipId = "MEM-" + 
                 LocalDateTime.now().getYear() + "-" + this.userId; // Use userId after it's generated
         
     }
     
-    
+//    public String getToken() {
+//		return token;
+//	}
+//	public void setToken(String token) {
+//		this.token = token;
+//	}
 
 	public Long getUserId() {
 		return userId;
